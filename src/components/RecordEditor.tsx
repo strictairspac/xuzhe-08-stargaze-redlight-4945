@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { fields } from '../domain/records'
 import type { Item } from '../core/types'
+import type { SaveBase } from '../core/state'
 import { Button } from '../library'
 import FieldInput from './FieldInput'
 
-type Props = { source: Item; onSave: (item: Item) => string; onRemove: (id: string) => string; onClose: () => void }
-export default function RecordEditor({ source, onSave, onRemove, onClose }: Props) {
+type Props = {
+  source: Item
+  base?: SaveBase
+  onSave: (item: Item, base?: SaveBase) => string
+  onRemove: (id: string) => string
+  onClose: () => void
+}
+export default function RecordEditor({ source, base, onSave, onRemove, onClose }: Props) {
   const [item, setItem] = useState(() => ({ ...source, values: { ...source.values } }))
   const [confirm, setConfirm] = useState(false)
   const [error, setError] = useState('')
@@ -20,16 +27,17 @@ export default function RecordEditor({ source, onSave, onRemove, onClose }: Prop
     else onClose()
   }
   return <div className="edit-layer" onKeyDown={event => { if (event.key === 'Escape') onClose() }}>
-    <section className="edit-sheet" role="dialog" aria-modal="true" aria-labelledby="editor-heading" ref={dialog}>
+    <section className="edit-sheet" role="dialog" aria-modal="true" aria-labelledby="editor-heading" ref={dialog} data-testid="record-editor">
       <div className="editor-title"><h2 id="editor-heading">{source.id ? '编辑记录' : '新增记录'}</h2><Button onClick={onClose}>关闭</Button></div>
-      <form className="form-grid" noValidate onSubmit={event => { event.preventDefault(); finish(onSave(item)) }}>
-        <label className="field"><span>记录名称</span><input value={item.name} onChange={event => setItem({ ...item, name: event.target.value })} /></label>
-        <label className="field"><span>记录分组</span><input value={item.group} onChange={event => setItem({ ...item, group: event.target.value })} /></label>
+      {base?.vid && <p className="editor-base-hint">本次编辑基于打开时的记录版本；若另一页面同时改过同一条记录，保存后会出现版本选择。</p>}
+      <form className="form-grid" noValidate onSubmit={event => { event.preventDefault(); finish(onSave(item, base)) }}>
+        <label className="field"><span>记录名称</span><input aria-label="记录名称" value={item.name} onChange={event => setItem({ ...item, name: event.target.value })} /></label>
+        <label className="field"><span>记录分组</span><input aria-label="记录分组" value={item.group} onChange={event => setItem({ ...item, group: event.target.value })} /></label>
         <div className="form-grid compact">{fields.map(field => <FieldInput key={field.key} field={field} value={item.values[field.key] ?? ''}
           onValue={value => setItem({ ...item, values: { ...item.values, [field.key]: value } })} />)}</div>
-        <label className="field"><span>备注</span><textarea rows={2} value={item.note} onChange={event => setItem({ ...item, note: event.target.value })} /></label>
+        <label className="field"><span>备注</span><textarea aria-label="备注" rows={2} value={item.note} onChange={event => setItem({ ...item, note: event.target.value })} /></label>
         {error && <p role="alert" className="feedback">{error}</p>}
-        <div className="actions action-row"><Button primary type="submit">保存记录</Button>
+        <div className="actions action-row"><Button primary type="submit" data-testid="record-save">保存记录</Button>
           {source.id && <Button onClick={() => confirm ? finish(onRemove(item.id)) : setConfirm(true)}>{confirm ? '确认删除' : '删除记录'}</Button>}
         </div>
       </form>
